@@ -1,246 +1,174 @@
-// DOM Elements
-const views = {
-    'view-home': document.getElementById('view-home'),
-    'view-history': document.getElementById('view-history'),
-    'view-settings': document.getElementById('view-settings'),
-    'view-about': document.getElementById('view-about')
-};
+import { listCaptures, deleteCapture, clearCaptures } from './lib/db.js';
 
-const navButtons = document.querySelectorAll('.nav-btn');
-const captureBtn = document.getElementById('captureBtn');
-const statusEl = document.getElementById('status');
-const spinner = document.getElementById('spinner');
-const btnText = document.getElementById('btnText');
-const settingFormat = document.getElementById('setting-format');
-const settingDelay = document.getElementById('setting-delay');
-const delayVal = document.getElementById('delay-val');
+const $ = (id) => document.getElementById(id);
+const DEFAULT_SETTINGS = { format: 'png', delay: 0 };
+let settings = { ...DEFAULT_SETTINGS };
+let tabId = null;
 
-// State
-let currentSettings = {
-    format: 'png',
-    delay: 0
-};
-
-// --- Initialization ---
-
-document.addEventListener('DOMContentLoaded', async () => {
-    await loadSettings();
-    renderHistory();
-    setupNavigation();
-    setupSettingsListeners();
-});
-
-// --- Navigation ---
-
-function setupNavigation() {
-    navButtons.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const target = btn.dataset.target;
-            switchView(target);
-        });
-    });
+// ---------- navigation ----------
+function show(view) {
+  for (const v of document.querySelectorAll('.view')) v.classList.toggle('hidden', v.id !== view);
+  for (const b of document.querySelectorAll('.nav-btn')) {
+    const on = b.dataset.target === view;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-current', on ? 'page' : 'false');
+  }
+  if (view === 'view-history') renderHistory();
 }
+for (const b of document.querySelectorAll('.nav-btn')) b.addEventListener('click', () => show(b.dataset.target));
 
-function switchView(targetId) {
-    // Update Views
-    Object.keys(views).forEach(key => {
-        if (key === targetId) {
-            views[key].classList.remove('hidden');
-            // Allow a small delay for fade-in effect if needed, 
-            // but for now simple hidden toggle works with the CSS transition if we used opacity.
-            // Since we used display:none (hidden), transitions won't trigger automatically on display change 
-            // unless we do requestAnimationFrame. For now, simple toggle is fine.
-        } else {
-            views[key].classList.add('hidden');
-        }
-    });
-
-    // Update Nav Buttons
-    navButtons.forEach(btn => {
-        if (btn.dataset.target === targetId) {
-            btn.classList.add('active');
-            btn.classList.remove('text-slate-400');
-            // The active class in CSS handles the color (indigo-600)
-        } else {
-            btn.classList.remove('active');
-            btn.classList.add('text-slate-400');
-        }
-    });
-
-    // Refresh history if entering history view
-    if (targetId === 'view-history') {
-        renderHistory();
-    }
+// ---------- settings ----------
+function paintDelay(v) {
+  $('delay-val').textContent = `${v}s`;
+  $('setting-delay').style.setProperty('--fill', `${(v / 5) * 100}%`);
 }
-
-// --- Settings ---
 
 async function loadSettings() {
-    return new Promise((resolve) => {
-        chrome.storage.local.get(['settings'], (result) => {
-            if (result.settings) {
-                currentSettings = { ...currentSettings, ...result.settings };
-            }
-            // Update UI
-            settingFormat.value = currentSettings.format;
-            settingDelay.value = currentSettings.delay;
-            delayVal.textContent = `${currentSettings.delay}s`;
-
-            // Update Background Style of Range Slider
-            const percentage = (currentSettings.delay / 5) * 100;
-            settingDelay.style.background = `linear-gradient(to right, #4f46e5 ${percentage}%, #e2e8f0 ${percentage}%)`;
-
-            resolve();
-        });
-    });
+  const { settings: saved } = await chrome.storage.local.get('settings');
+  settings = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+  $('setting-format').value = settings.format;
+  $('setting-delay').value = settings.delay;
+  paintDelay(settings.delay);
 }
 
 function saveSettings() {
-    const newSettings = {
-        format: settingFormat.value,
-        delay: parseInt(settingDelay.value, 10)
-    };
-    currentSettings = newSettings;
-    chrome.storage.local.set({ settings: newSettings });
+  settings = { format: $('setting-format').value, delay: Number($('setting-delay').value) };
+  chrome.storage.local.set({ settings });
 }
 
-function setupSettingsListeners() {
-    settingFormat.addEventListener('change', saveSettings);
+$('setting-format').addEventListener('change', saveSettings);
+$('setting-delay').addEventListener('input', (e) => { paintDelay(e.target.value); saveSettings(); });
+$('editShortcut').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
-    settingDelay.addEventListener('input', (e) => {
-        const val = e.target.value;
-        delayVal.textContent = `${val}s`;
-
-        // Update slider track background dynamically
-        const percentage = (val / 5) * 100;
-        e.target.style.background = `linear-gradient(to right, #4f46e5 ${percentage}%, #e2e8f0 ${percentage}%)`;
-
-        saveSettings();
-    });
+async function loadShortcut() {
+  const cmd = (await chrome.commands.getAll()).find((c) => c.name === 'capture-page');
+  const key = cmd && cmd.shortcut;
+  $('shortcut-setting').textContent = key || 'Not set';
+  $('shortcut').textContent = key ? `Shortcut: ${key}` : '';
 }
 
-// --- History ---
-
-function renderHistory() {
-    const historyList = document.getElementById('history-list');
-    historyList.innerHTML = '';
-
-    chrome.storage.local.get(['captureHistory'], (result) => {
-        const history = result.captureHistory || [];
-
-        if (history.length === 0) {
-            historyList.innerHTML = `
-                <div class="flex flex-col items-center justify-center py-16 text-center fade-in">
-                    <div class="bg-slate-50 p-6 rounded-full mb-4 border border-slate-100 animate-float">
-                        <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                    </div>
-                    <p class="text-slate-600 font-semibold text-sm">No captures yet</p>
-                    <p class="text-slate-400 text-xs mt-1">Your snapshots will appear here</p>
-                </div>`;
-            return;
-        }
-
-        history.forEach((item, index) => {
-            const el = document.createElement('div');
-            // Premium card styling
-            el.className = 'bg-white/80 backdrop-blur-sm p-4 rounded-2xl border border-white shadow-sm ring-1 ring-slate-100 flex justify-between items-center group hover:ring-indigo-100/80 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 mb-3';
-
-            // Format date
-            const date = new Date(item.timestamp);
-            const dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-            el.innerHTML = `
-                <div class="overflow-hidden mr-3">
-                    <p class="font-bold text-slate-800 text-sm truncate" title="${item.title}">${item.title || 'Untitled Page'}</p>
-                    <div class="flex items-center gap-2 mt-1">
-                        <span class="text-[10px] text-slate-400 font-medium">${dateStr}</span>
-                    </div>
-                    <p class="text-[10px] text-indigo-500 truncate font-semibold bg-indigo-50 px-2 py-0.5 rounded-md inline-block mt-2 max-w-full border border-indigo-100/50">${item.url}</p>
-                </div>
-                <button class="delete-btn text-slate-300 hover:text-red-500 p-2 hover:bg-red-50 rounded-xl transition-all duration-200 group-hover:text-slate-400" data-index="${index}" title="Remove">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                </button>
-            `;
-            historyList.appendChild(el);
-        });
-
-        // Add listeners to delete buttons
-        document.querySelectorAll('.delete-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const index = parseInt(e.currentTarget.dataset.index, 10);
-                deleteHistoryItem(index);
-            });
-        });
-    });
+// ---------- history ----------
+function relTime(ms) {
+  const d = new Date(ms);
+  return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-
-
-function deleteHistoryItem(index) {
-    chrome.storage.local.get(['captureHistory'], (result) => {
-        const history = result.captureHistory || [];
-        if (index >= 0 && index < history.length) {
-            history.splice(index, 1);
-            chrome.storage.local.set({ captureHistory: history }, () => {
-                renderHistory();
-            });
-        }
-    });
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
 }
 
-// --- Capture Logic ---
+async function renderHistory() {
+  const list = $('history-list');
+  const items = await listCaptures();
+  list.textContent = '';
+  $('history-empty').classList.toggle('hidden', items.length > 0);
+  $('clearHistory').classList.toggle('hidden', items.length === 0);
 
-captureBtn.addEventListener('click', async () => {
-    // 1. Check settings
-    const delayMs = (currentSettings.delay || 0) * 1000;
+  for (const item of items) {
+    const li = el('li', 'bg-white/80 p-3 rounded-2xl border border-white shadow-sm ring-1 ring-slate-100 flex gap-3 items-center group hover:ring-indigo-100 hover:shadow-md transition-all');
+    const hasImage = Boolean(item.image || item.frames);
 
-    // UI Updates
-    captureBtn.disabled = true;
-    captureBtn.classList.add('opacity-75', 'cursor-not-allowed'); // Visual feedback
-
-    // Status handling
-    statusEl.classList.remove('opacity-0');
-
-    const originalBtnText = btnText.textContent;
-    btnText.textContent = delayMs > 0 ? `Starting in ${currentSettings.delay}s...` : 'Capturing...';
-
-    if (delayMs > 0) {
-        statusEl.textContent = `Waiting ${currentSettings.delay} seconds...`;
-        await new Promise(r => setTimeout(r, delayMs));
+    const thumbBox = el('div', 'w-14 h-14 shrink-0 rounded-lg bg-slate-100 overflow-hidden border border-slate-100');
+    if (item.thumb) {
+      const img = el('img', 'w-full h-full object-cover object-top');
+      img.alt = '';
+      img.src = URL.createObjectURL(item.thumb);
+      thumbBox.appendChild(img);
     }
 
-    statusEl.textContent = 'Capturing... please wait';
-    spinner.classList.remove('hidden');
-    document.getElementById('cameraIcon').classList.add('hidden'); // Hide camera icon while spinning
-    btnText.textContent = 'Capturing...';
+    const text = el('div', 'min-w-0 flex-1');
+    const title = el('p', 'font-bold text-slate-800 text-sm truncate', item.title || 'Untitled page');
+    title.title = item.title || '';
+    const meta = el('p', 'text-[10px] text-slate-400 font-medium mt-0.5', relTime(item.createdAt));
+    const link = el('a', 'block text-[10px] text-indigo-500 truncate font-semibold mt-1 hover:underline', item.url);
+    link.href = item.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    text.append(title, meta, link);
 
-    // Get current tab info for history
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const actions = el('div', 'flex flex-col gap-1 shrink-0');
+    if (hasImage) {
+      const open = el('button', 'text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 px-2 py-1 rounded-lg', 'Open');
+      open.addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL(`review.html?id=${item.id}`) }));
+      actions.appendChild(open);
+    }
+    const del = el('button', 'text-[11px] font-semibold text-slate-400 hover:text-red-600 hover:bg-red-50 px-2 py-1 rounded-lg', 'Delete');
+    del.setAttribute('aria-label', `Delete ${item.title || 'capture'}`);
+    del.addEventListener('click', async () => { await deleteCapture(item.id); renderHistory(); });
+    actions.appendChild(del);
 
-    // Send capture message
-    chrome.runtime.sendMessage({
-        action: "captureFullPage",
-        format: currentSettings.format
-    }, (response) => {
-        spinner.classList.add('hidden');
-        document.getElementById('cameraIcon').classList.remove('hidden');
-        btnText.textContent = 'Capture Page';
-        captureBtn.disabled = false;
-        captureBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+    li.append(thumbBox, text, actions);
+    list.appendChild(li);
+  }
+}
 
-        if (response && response.status === "complete") {
-            statusEl.textContent = 'Done! Opening review...';
-            statusEl.classList.add('text-green-600');
-            statusEl.classList.remove('text-indigo-600');
-
-            setTimeout(() => {
-                window.close();
-            }, 1000);
-        } else {
-            statusEl.textContent = 'Error taking screenshot.';
-            statusEl.classList.add('text-red-500');
-            statusEl.classList.remove('text-indigo-600');
-            console.error("Error:", response);
-        }
-    });
+$('clearHistory').addEventListener('click', async () => {
+  if ($('clearHistory').dataset.confirm !== '1') {
+    $('clearHistory').dataset.confirm = '1';
+    $('clearHistory').textContent = 'Click again to delete all';
+    setTimeout(() => { $('clearHistory').dataset.confirm = ''; $('clearHistory').textContent = 'Clear all'; }, 3000);
+    return;
+  }
+  await clearCaptures();
+  $('clearHistory').dataset.confirm = '';
+  $('clearHistory').textContent = 'Clear all';
+  renderHistory();
 });
+
+// ---------- capture ----------
+function setBusy(busy, label) {
+  $('captureBtn').disabled = busy;
+  $('spinner').classList.toggle('hidden', !busy);
+  $('cameraIcon').classList.toggle('hidden', busy);
+  $('btnText').textContent = label || 'Capture Page';
+}
+
+function setStatus(text, tone) {
+  const s = $('status');
+  s.textContent = text || '';
+  s.className = `min-h-[2rem] text-xs font-semibold text-center ${tone === 'error' ? 'text-red-600' : tone === 'ok' ? 'text-emerald-600' : 'text-indigo-600'}`;
+}
+
+$('captureBtn').addEventListener('click', async () => {
+  setBusy(true, 'Starting…');
+  setStatus('');
+  const res = await chrome.runtime.sendMessage({ type: 'capture', tabId });
+  if (!res || !res.ok) {
+    setBusy(false);
+    setStatus((res && res.error) || 'Something went wrong. Reload the page and try again.', 'error');
+    return;
+  }
+  if (res.delay > 0) {
+    // Close so the page can be used (for example to open a menu); the
+    // countdown shows on the toolbar icon.
+    window.close();
+    return;
+  }
+  setBusy(true, 'Capturing…');
+  setStatus('Scrolling through the page. Stay on this tab.');
+});
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (!msg || msg.tabId !== tabId) return;
+  if (msg.type === 'progress') setStatus(`Captured ${msg.frames} screen${msg.frames === 1 ? '' : 's'}…`);
+  if (msg.type === 'done') { setBusy(false); setStatus('Done. Opening your screenshot…', 'ok'); }
+  if (msg.type === 'error') { setBusy(false); setStatus(msg.message, 'error'); }
+});
+
+// ---------- start ----------
+(async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  tabId = tab ? tab.id : null;
+  $('version').textContent = `Version ${chrome.runtime.getManifest().version}`;
+  await loadSettings();
+  await loadShortcut();
+  const { lastError } = await chrome.storage.session.get('lastError');
+  if (lastError && lastError.tabId === tabId && Date.now() - lastError.at < 10 * 60 * 1000) {
+    setStatus(`Last capture failed: ${lastError.message}`, 'error');
+    chrome.storage.session.remove('lastError');
+    chrome.action.setBadgeText({ tabId, text: '' });
+  }
+})();

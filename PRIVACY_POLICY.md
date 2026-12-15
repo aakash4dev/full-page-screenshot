@@ -1,19 +1,17 @@
 # Privacy Policy for Full Page Screenshot
 
-**Last Updated:** July 1, 2024
+**Last Updated:** December 16, 2026
 
 Thank you for using Full Page Screenshot, a browser extension developed by Akash. Your privacy is extremely important to us.
 
 ## Data Collection and Usage
 
-The Full Page Screenshot extension **does not collect, store, transmit, or share any personal information or user data.**
+The Full Page Screenshot extension **does not collect, transmit, or share any personal information or user data.** Nothing leaves your computer.
 
-All functionality of the extension is performed locally on your computer. When you take a screenshot:
-
-- The image data is processed within your browser.
-- The captured image chunks are temporarily stored in your browser's local storage (`chrome.storage.local`) while the final image is being assembled.
-- This data is deleted from local storage as soon as the final image is presented to you on the review page.
-- The final image is for you to download directly to your computer. It is never sent to any external server.
+- Screenshots are taken and put together inside your browser.
+- So you can open them again from History, your 10 most recent screenshots are kept in your browser's own storage for this extension (IndexedDB), together with each page's title and address. Older entries keep only the title and address, and the 50 most recent are listed. You can delete any entry, or all of them, from the History tab. Removing the extension deletes them all.
+- Your settings (image format and capture delay) are kept in `chrome.storage.local`.
+- Images you download go to your computer. They are never sent to any server.
 
 We have no access to your screenshots, your browsing history, or any other personal data.
 

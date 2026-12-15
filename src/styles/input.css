@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Thin scrollbars on the extension's own pages. */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+.popup-body {
+  width: 360px;
+  height: 560px;
+  background-image:
+    radial-gradient(circle at 100% 0%, rgba(99, 102, 241, 0.08) 0%, transparent 25%),
+    radial-gradient(circle at 0% 100%, rgba(168, 85, 247, 0.08) 0%, transparent 25%);
+}
+
+.nav-btn.active { color: #4f46e5; }
+.nav-btn.active svg { filter: drop-shadow(0 0 8px rgba(79, 70, 229, 0.4)); }
+
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.animate-float { animation: float 4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float, .animate-spin, .animate-pulse { animation: none; }
+}
+
+/* Range slider: filled track up to the thumb (set by --fill), round thumb. */
+.slider { --fill: 0%; background: linear-gradient(to right, #4f46e5 var(--fill), #e2e8f0 var(--fill)); }
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  background: #4f46e5;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px white, 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: transform 0.1s;
+}
+.slider::-webkit-slider-thumb:hover { transform: scale(1.1); }
+
+/* Review page: the screenshot fits the width until clicked. */
+#shot.fit { max-width: 100%; height: auto; cursor: zoom-in; }
+#shot.full { max-width: none; cursor: zoom-out; }
