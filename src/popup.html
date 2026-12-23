@@ -9,16 +9,16 @@
   <main id="views" class="flex-1 overflow-y-auto pb-24">
 
     <!-- HOME -->
-    <section id="view-home" class="view flex flex-col items-center justify-center h-full px-8 pt-6 pb-24 space-y-8">
+    <section id="view-home" class="view flex flex-col items-center justify-center h-full px-8 pt-5 pb-0 space-y-5">
       <div class="text-center w-full">
         <div class="relative inline-block animate-float">
-          <img src="icons/icon192.png" alt="" class="relative w-20 h-20 mx-auto mb-5 drop-shadow-md">
+          <img src="icons/icon192.png" alt="" class="relative w-16 h-16 mx-auto mb-3 drop-shadow-md">
         </div>
-        <h1 class="text-4xl font-extrabold text-slate-900 tracking-tight mb-2 leading-tight">
+        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight mb-2 leading-tight">
           Full Page<br>
           <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600">Screenshot</span>
         </h1>
-        <p class="text-slate-500 font-medium text-sm">Capture the whole page in one click.</p>
+        <p class="text-slate-500 font-medium text-sm">Capture, mark up and save. Nothing leaves your browser.</p>
       </div>
 
       <div class="w-full max-w-[280px] space-y-3">
@@ -31,8 +31,13 @@
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
           </svg>
-          <span id="btnText" class="text-lg tracking-wide">Capture Page</span>
+          <span id="btnText" class="text-lg tracking-wide">Capture full page</span>
         </button>
+        <div id="otherModes" class="grid grid-cols-2 gap-2">
+          <button data-mode="visible" class="mode-btn bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-sm font-semibold py-2.5 rounded-xl shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">Visible part</button>
+          <button data-mode="area" class="mode-btn bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-sm font-semibold py-2.5 rounded-xl shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">Select area</button>
+        </div>
+        <button id="stopBtn" class="hidden w-full bg-white hover:bg-red-50 text-red-600 border border-red-200 text-sm font-semibold py-2.5 rounded-xl shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400">Stop and keep what's captured</button>
         <p id="status" role="status" aria-live="polite" class="min-h-[2rem] text-xs font-semibold text-center text-indigo-600"></p>
         <p id="shortcut" class="text-[11px] text-center text-slate-400"></p>
       </div>
@@ -45,6 +50,7 @@
         <button id="clearHistory" class="hidden text-xs font-semibold text-slate-400 hover:text-red-600 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors">Clear all</button>
       </div>
       <p class="text-[11px] text-slate-400 px-1 -mt-3 mb-4">The last 10 screenshots stay in this browser so you can open them again.</p>
+      <input id="history-search" type="search" placeholder="Search by title or address" aria-label="Search history" class="hidden w-full mb-3 text-sm px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
       <ul id="history-list" class="space-y-3 pb-4"></ul>
       <div id="history-empty" class="hidden flex flex-col items-center justify-center py-14 text-center">
         <div class="bg-white p-6 rounded-full mb-4 border border-slate-100 shadow-sm">
@@ -67,6 +73,47 @@
           <select id="setting-format" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 py-2 pl-3 pr-8 shadow-sm hover:bg-white cursor-pointer outline-none">
             <option value="png">PNG</option>
             <option value="jpg">JPG</option>
+            <option value="webp">WebP</option>
+          </select>
+        </label>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-indigo-200 transition-colors">
+          <div class="flex justify-between items-center mb-4">
+            <label for="setting-quality" class="min-w-0 mr-4">
+              <span class="block font-semibold text-slate-800 text-sm">Quality</span>
+              <span class="block text-xs text-slate-500 mt-0.5">For JPG, WebP and PDF. PNG is always exact.</span>
+            </label>
+            <span id="quality-val" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded border border-indigo-100 min-w-[2.5rem] text-center">92</span>
+          </div>
+          <input type="range" id="setting-quality" min="40" max="100" step="1" value="92" class="slider w-full h-1.5 rounded-full appearance-none cursor-pointer outline-none">
+        </div>
+
+        <label class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between hover:border-indigo-200 transition-colors">
+          <span class="flex-1 min-w-0 mr-4">
+            <span class="block font-semibold text-slate-800 text-sm">PDF pages</span>
+            <span class="block text-xs text-slate-500 mt-0.5">One long page, or A4 for printing</span>
+          </span>
+          <select id="setting-pdf" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold rounded-lg py-2 px-2 shadow-sm cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="long">One page</option>
+            <option value="a4">A4</option>
+          </select>
+        </label>
+
+        <label class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between hover:border-indigo-200 transition-colors cursor-pointer">
+          <span class="flex-1 min-w-0 mr-4">
+            <span class="block font-semibold text-slate-800 text-sm">Load images first</span>
+            <span class="block text-xs text-slate-500 mt-0.5">Scrolls through once so late-loading images appear</span>
+          </span>
+          <input id="setting-lazy" type="checkbox" class="w-5 h-5 accent-indigo-600 cursor-pointer">
+        </label>
+
+        <label class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between hover:border-indigo-200 transition-colors">
+          <span class="flex-1 min-w-0 mr-4">
+            <span class="block font-semibold text-slate-800 text-sm">Screen limit</span>
+            <span class="block text-xs text-slate-500 mt-0.5">Where to stop on endless pages</span>
+          </span>
+          <select id="setting-maxScreens" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold rounded-lg py-2 px-2 shadow-sm cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="60">60</option><option value="150">150</option><option value="300">300</option>
           </select>
         </label>
 
@@ -83,8 +130,8 @@
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <span class="min-w-0 mr-4">
-            <span class="block font-semibold text-slate-800 text-sm">Keyboard shortcut</span>
-            <span id="shortcut-setting" class="block text-xs text-slate-500 mt-0.5">Not set</span>
+            <span class="block font-semibold text-slate-800 text-sm">Keyboard shortcuts</span>
+            <span id="shortcut-setting" class="block text-xs text-slate-500 mt-0.5 whitespace-pre-line">Not set</span>
           </span>
           <button id="editShortcut" class="text-xs font-bold text-indigo-600 hover:bg-indigo-50 px-3 py-2 rounded-lg transition-colors">Change</button>
         </div>

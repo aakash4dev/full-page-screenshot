@@ -1,66 +1,31 @@
-# Architecture Documentation
+# Architecture
 
-## Overview
-Full Page Screenshot is a Chrome Extension that captures entire webpages by scrolling through them, taking screenshots of each visible portion, and stitching them together into a final image.
+Full Page Screenshot scrolls through a page, captures each screen, and stitches the screens into one image. `src/` is built into `dist/` by `scripts/build.mjs`.
 
-## Components
+## Parts
 
-### 1. Popup (UI)
-- **Files**: `popup.html`, `popup.js`, `styles/tailwind.min.css`
-- **Role**: The main interface for the user.
-- **Structure**: Single-page application within the popup using view-based navigation.
-    - **Home**: Trigger capture.
-    - **History**: View recent captures (stored in `chrome.storage.local`).
-    - **Settings**: Configure delay and image format.
-    - **About**: App info.
-- **Communication**: Sends `captureFullPage` message to `background.js`.
+| File | Role |
+|---|---|
+| `src/background.js` | Service worker. Runs every capture and injects small functions into the page (`preparePage`, `warmPage`, `scrollPage`, `pickArea`, `restorePage`). |
+| `src/popup.html`, `popup.js` | Capture buttons, history, settings. |
+| `src/review.html`, `review.js` | Stitches the screens, edits, exports. |
+| `src/lib/plan.js` | Pure helpers: scroll plan, size limits, settings, PDF pages, file names. |
+| `src/lib/edits.js` | Pure helpers: annotation shapes, drawing them on a canvas, undo history. |
+| `src/lib/db.js` | IndexedDB store for captures, shared by the worker and the pages. |
 
-### 2. Background Service Worker
-- **Files**: `background.js`
-- **Role**: Orchestrates the capture process and handles browser-level events.
-- **Responsibilities**:
-    - Listens for `captureFullPage` from Popup.
-    - Injects `content.js` into the active tab.
-    - Listens for `captureVisibleTab` requests from Content Script and executes `chrome.tabs.captureVisibleTab`.
-    - Opens `review.html` upon completion.
+## Capture
 
-### 3. Content Script
-- **Files**: `content.js`
-- **Role**: Manipulates the page to enable full capture.
-- **Process**:
-    1.  Hides scrollbars (injects CSS).
-    2.  Calculates page dimensions.
-    3.  Iterates:
-        -   Scrolls to position.
-        -   Waits for render.
-        -   Requests screenshot from Background.
-        -   Stores image chunk.
-    4.  Saves all chunks to `chrome.storage.local`.
-    5.  Restores scroll position and styles.
+1. The popup or a shortcut calls `startCapture(tabId, mode)`. `mode` is `full`, `visible` or `area`.
+2. For `full`, the worker hides scrollbars, finds what scrolls (the window or a large inner element), scrolls through once to load late images (optional), then scrolls and captures screen by screen. Fixed and sticky elements show on the first screen only. The page is restored afterwards, also after an error.
+3. For `area`, an overlay lets the user drag a rectangle. The overlay is removed before the capture.
+4. The screens go to IndexedDB as Blobs and `review.html?id=...` opens.
 
-### 4. Review Page
-- **Files**: `review.html`, `review.js`
-- **Role**: Displays the final result and handles image processing.
-- **Process**:
-    -   Loads chunks from `chrome.storage.local`.
-    -   Draws chunks onto an HTML5 Canvas to stitch them together.
-    -   Converts Canvas to Data URL (PNG/JPG).
-    -   Provides Download Image and Download PDF functionality (via `jspdf`).
+Esc, or Stop in the popup, sets a flag that is checked on every screen. What was captured up to then is kept.
 
-## Data Flow
+## Review and edit
 
-1.  **User** clicks "Capture" in Popup.
-2.  **Popup** -> `sendMessage("captureFullPage")` -> **Background**.
-3.  **Background** -> `executeScript("content.js")` -> **Tab**.
-4.  **Content Script** -> `sendMessage("captureVisibleTab")` -> **Background** (repeatedly).
-5.  **Background** -> Returns base64 image data -> **Content Script**.
-6.  **Content Script** -> Saves `[chunk1, chunk2, ...]` to `chrome.storage.local`.
-7.  **Content Script** -> `sendResponse("complete")` -> **Background**.
-8.  **Background** -> `tabs.create("review.html")`.
-9.  **Review Page** -> Reads `chrome.storage.local` -> Stitches Images -> Display.
+The review page draws each screen at its real offset, one at a time to keep memory low, and saves the stitched PNG back to the capture. Annotations are plain objects in image pixels, shown as SVG over the image and stored in the capture's `edits`. They are drawn into the pixels only when exporting, so the capture kept in History is the original.
 
-## Technology Stack
--   **HTML5 / CSS3**: Tailwind CSS for styling.
--   **JavaScript (ES6+)**: Vanilla JS.
--   **Chrome Extensions API**: Manifest V3.
--   **Libraries**: `jspdf` for PDF generation.
+## Permissions
+
+`activeTab`, `scripting` and `storage`. There is no host access: the extension can only touch a tab after you click its icon or use a shortcut there.

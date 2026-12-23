@@ -1,8 +1,8 @@
 import { listCaptures, deleteCapture, clearCaptures } from './lib/db.js';
+import { cleanSettings } from './lib/plan.js';
 
 const $ = (id) => document.getElementById(id);
-const DEFAULT_SETTINGS = { format: 'png', delay: 0 };
-let settings = { ...DEFAULT_SETTINGS };
+let settings = cleanSettings();
 let tabId = null;
 
 // ---------- navigation ----------
@@ -18,33 +18,40 @@ function show(view) {
 for (const b of document.querySelectorAll('.nav-btn')) b.addEventListener('click', () => show(b.dataset.target));
 
 // ---------- settings ----------
-function paintDelay(v) {
-  $('delay-val').textContent = `${v}s`;
-  $('setting-delay').style.setProperty('--fill', `${(v / 5) * 100}%`);
+function paintSliders() {
+  $('delay-val').textContent = `${settings.delay}s`;
+  $('setting-delay').style.setProperty('--fill', `${(settings.delay / 5) * 100}%`);
+  $('quality-val').textContent = settings.quality;
+  $('setting-quality').style.setProperty('--fill', `${((settings.quality - 40) / 60) * 100}%`);
 }
+
+const FIELDS = ['format', 'quality', 'delay', 'pdf', 'maxScreens'];
 
 async function loadSettings() {
   const { settings: saved } = await chrome.storage.local.get('settings');
-  settings = { ...DEFAULT_SETTINGS, ...(saved || {}) };
-  $('setting-format').value = settings.format;
-  $('setting-delay').value = settings.delay;
-  paintDelay(settings.delay);
+  settings = cleanSettings(saved);
+  for (const f of FIELDS) $(`setting-${f}`).value = settings[f];
+  $('setting-lazy').checked = settings.lazy;
+  paintSliders();
 }
 
 function saveSettings() {
-  settings = { format: $('setting-format').value, delay: Number($('setting-delay').value) };
+  const next = { lazy: $('setting-lazy').checked };
+  for (const f of FIELDS) next[f] = $(`setting-${f}`).value;
+  settings = cleanSettings(next);
+  paintSliders();
   chrome.storage.local.set({ settings });
 }
 
-$('setting-format').addEventListener('change', saveSettings);
-$('setting-delay').addEventListener('input', (e) => { paintDelay(e.target.value); saveSettings(); });
+for (const f of [...FIELDS, 'lazy']) $(`setting-${f}`).addEventListener('input', saveSettings);
 $('editShortcut').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
 async function loadShortcut() {
-  const cmd = (await chrome.commands.getAll()).find((c) => c.name === 'capture-page');
-  const key = cmd && cmd.shortcut;
-  $('shortcut-setting').textContent = key || 'Not set';
-  $('shortcut').textContent = key ? `Shortcut: ${key}` : '';
+  const names = { 'capture-page': 'Full page', 'capture-visible': 'Visible part', 'capture-area': 'Select area' };
+  const cmds = (await chrome.commands.getAll()).filter((c) => names[c.name]);
+  $('shortcut-setting').textContent = cmds.map((c) => `${names[c.name]}: ${c.shortcut || 'not set'}`).join('\n');
+  const main = cmds.find((c) => c.name === 'capture-page');
+  $('shortcut').textContent = main && main.shortcut ? `Shortcut: ${main.shortcut}` : '';
 }
 
 // ---------- history ----------
@@ -62,10 +69,14 @@ function el(tag, cls, text) {
 
 async function renderHistory() {
   const list = $('history-list');
-  const items = await listCaptures();
+  const all = await listCaptures();
+  const q = $('history-search').value.trim().toLowerCase();
+  const items = q ? all.filter((i) => `${i.title || ''} ${i.url}`.toLowerCase().includes(q)) : all;
   list.textContent = '';
-  $('history-empty').classList.toggle('hidden', items.length > 0);
-  $('clearHistory').classList.toggle('hidden', items.length === 0);
+  $('history-search').classList.toggle('hidden', all.length < 4);
+  if (q && !items.length) list.appendChild(el('li', 'text-center text-sm text-slate-400 py-8', 'Nothing matches.'));
+  $('history-empty').classList.toggle('hidden', all.length > 0);
+  $('clearHistory').classList.toggle('hidden', all.length === 0);
 
   for (const item of items) {
     const li = el('li', 'bg-white/80 p-3 rounded-2xl border border-white shadow-sm ring-1 ring-slate-100 flex gap-3 items-center group hover:ring-indigo-100 hover:shadow-md transition-all');
@@ -105,6 +116,7 @@ async function renderHistory() {
   }
 }
 
+$('history-search').addEventListener('input', renderHistory);
 $('clearHistory').addEventListener('click', async () => {
   if ($('clearHistory').dataset.confirm !== '1') {
     $('clearHistory').dataset.confirm = '1';
@@ -123,7 +135,9 @@ function setBusy(busy, label) {
   $('captureBtn').disabled = busy;
   $('spinner').classList.toggle('hidden', !busy);
   $('cameraIcon').classList.toggle('hidden', busy);
-  $('btnText').textContent = label || 'Capture Page';
+  $('btnText').textContent = label || 'Capture full page';
+  $('otherModes').classList.toggle('hidden', busy);
+  $('stopBtn').classList.toggle('hidden', !busy);
 }
 
 function setStatus(text, tone) {
@@ -132,28 +146,36 @@ function setStatus(text, tone) {
   s.className = `min-h-[2rem] text-xs font-semibold text-center ${tone === 'error' ? 'text-red-600' : tone === 'ok' ? 'text-emerald-600' : 'text-indigo-600'}`;
 }
 
-$('captureBtn').addEventListener('click', async () => {
+async function capture(mode) {
   setBusy(true, 'Starting…');
   setStatus('');
-  const res = await chrome.runtime.sendMessage({ type: 'capture', tabId });
+  const res = await chrome.runtime.sendMessage({ type: 'capture', tabId, mode });
   if (!res || !res.ok) {
     setBusy(false);
     setStatus((res && res.error) || 'Something went wrong. Reload the page and try again.', 'error');
     return;
   }
-  if (res.delay > 0) {
-    // Close so the page can be used (for example to open a menu); the
-    // countdown shows on the toolbar icon.
+  if (res.delay > 0 || mode !== 'full') {
+    // Close so the page can be used: to open a menu while the countdown shows
+    // on the toolbar icon, or to drag out an area.
     window.close();
     return;
   }
   setBusy(true, 'Capturing…');
   setStatus('Scrolling through the page. Stay on this tab.');
+}
+
+$('captureBtn').addEventListener('click', () => capture('full'));
+for (const b of document.querySelectorAll('.mode-btn')) b.addEventListener('click', () => capture(b.dataset.mode));
+$('stopBtn').addEventListener('click', () => {
+  chrome.runtime.sendMessage({ type: 'stop', tabId });
+  setStatus('Stopping…');
 });
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (!msg || msg.tabId !== tabId) return;
-  if (msg.type === 'progress') setStatus(`Captured ${msg.frames} screen${msg.frames === 1 ? '' : 's'}…`);
+  if (msg.type === 'progress') setStatus(msg.frames ? `Captured ${msg.frames} screen${msg.frames === 1 ? '' : 's'}…` : 'Loading the page\'s images…');
+  if (msg.type === 'cancelled') { setBusy(false); setStatus('Capture cancelled.'); }
   if (msg.type === 'done') { setBusy(false); setStatus('Done. Opening your screenshot…', 'ok'); }
   if (msg.type === 'error') { setBusy(false); setStatus(msg.message, 'error'); }
 });
@@ -165,6 +187,8 @@ chrome.runtime.onMessage.addListener((msg) => {
   $('version').textContent = `Version ${chrome.runtime.getManifest().version}`;
   await loadSettings();
   await loadShortcut();
+  const status = await chrome.runtime.sendMessage({ type: 'status', tabId }).catch(() => null);
+  if (status && status.busy) setBusy(true, 'Capturing…');
   const { lastError } = await chrome.storage.session.get('lastError');
   if (lastError && lastError.tabId === tabId && Date.now() - lastError.at < 10 * 60 * 1000) {
     setStatus(`Last capture failed: ${lastError.message}`, 'error');

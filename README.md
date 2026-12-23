@@ -1,6 +1,6 @@
 # Full Page Screenshot - Chrome Extension
 
-![Full Page Screenshot](./images/app-demo.png)
+![Full Page Screenshot](./assets/app-demo.png)
 
 https://chromewebstore.google.com/detail/full-page-screenshot/demfcmnjgmcoflaoobhjhioiomgecndb
 
@@ -8,17 +8,19 @@ A clean, fast, and reliable Chrome extension to capture a full-page screenshot o
 
 ## ✨ Features
 
-* **One-Click Simplicity:** No complex settings. Just click the button and the capture begins.
-* **Truly Full Page:** Our advanced scrolling technology captures everything on the page, including content below the fold.
-* **Completely Free & Private:** No ads, no premium features, and no tracking. Your privacy is paramount.
-* **Modern & Clean UI:** A beautifully designed interface that is a pleasure to use.
-* **Instant Review & Download:** See your full screenshot immediately in a new tab and download it as a high-quality PNG file.
+* **Three ways to capture:** the full page, the visible part, or an area you drag out.
+* **Truly full page:** scrolls and stitches everything, including apps that scroll an inner panel. Fixed headers and cookie bars are not repeated, and images that load on scroll are loaded first.
+* **Edit before saving:** crop, arrows, boxes, pen, highlighter, text and redaction, with undo and redo. Redacted parts are painted over in the saved file, not blurred.
+* **Save your way:** PNG, JPG, WebP, or PDF as one long page or A4 pages. Or copy to the clipboard.
+* **You're in control:** press Esc, or Stop in the popup, to end a long capture and keep what you have.
+* **History:** your 10 most recent screenshots stay in your browser, edits included.
+* **Free and private:** no ads, no tracking, nothing leaves your computer.
 
 ## 🚀 Installation
 
 ### 1. Install from the Chrome Web Store (Recommended)
 
-[**Install the Extension from the Chrome Web Store**]([https://chrome.google.com/webstore/](https://chromewebstore.google.com/detail/full-page-screenshot/demfcmnjgmcoflaoobhjhioiomgecndb))
+[**Install the Extension from the Chrome Web Store**](https://chromewebstore.google.com/detail/full-page-screenshot/demfcmnjgmcoflaoobhjhioiomgecndb)
 
 ### 2. Install for Development (from source)
 
@@ -26,18 +28,26 @@ If you want to test or contribute to the extension, you can load it from the sou
 
 1. Clone this repository: `git clone https://github.com/aakash4dev/full-page-screenshot.git`
 2. Open Google Chrome and navigate to `chrome://extensions`.
-3. Enable **"Developer mode"** with the toggle in the top-right corner.
-4. Click the **"Load unpacked"** button.
-5. Select the cloned `full-page-screenshot` directory.
-6. The extension will now be installed locally!
+3. Run `npm install` and `npm run build`.
+4. Enable **"Developer mode"** with the toggle in the top-right corner.
+5. Click the **"Load unpacked"** button.
+6. Select the `dist` folder inside `full-page-screenshot`.
+7. The extension will now be installed locally!
 
 ## 🛠️ How to Use
 
-1. Navigate to the webpage you want to capture.
-2. Click the "Full Page Screenshot" icon in your toolbar.
-3. Click the "Capture Full Page" button.
-4. The extension will automatically scroll and capture the page.
-5. Your complete screenshot will open in a new tab, ready to be saved!
+1. Open the webpage you want to capture and click the "Full Page Screenshot" icon.
+2. Choose **Capture full page**, **Visible part** or **Select area**.
+3. Your screenshot opens in a new tab. Crop or mark it up if you like.
+4. Download it, save it as a PDF, or copy it.
+
+| Shortcut | Captures |
+|---|---|
+| `Alt+Shift+S` | Full page |
+| `Alt+Shift+V` | Visible part |
+| `Alt+Shift+A` | Area you select |
+
+Change them at `chrome://extensions/shortcuts`.
 
 ## 💻 Tech Stack
 
@@ -63,5 +73,5 @@ If you have any feedback, suggestions, or issues, please [create a GitHub Issue]
 * [**YouTube**](https://www.youtube.com/@aakash4dev)
 * [**GitHub**](https://github.com/aakash4dev)
 * [**Email**](mailto:aakash4dev.me@gmail.com)
-* [**Privacy Policy**](privacy-policy.html)
+* [**Privacy Policy**](PRIVACY_POLICY.md)
 * [**Buy Me a Coffee**](https://coff.ee/aakash4dev)

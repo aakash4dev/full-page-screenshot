@@ -26,6 +26,10 @@
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
           <span>PDF</span>
         </button>
+        <label class="sr-only" for="formatSel">Image format</label>
+        <select id="formatSel" class="text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl py-2 px-2 shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+          <option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option>
+        </select>
         <button id="downloadBtn" disabled class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-md shadow-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-600">
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path></svg>
           <span id="downloadLabel">Download PNG</span>
@@ -36,12 +40,41 @@
 
   <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col items-center">
     <div id="notice" role="status" aria-live="polite" class="hidden w-full mb-4 px-4 py-3 rounded-xl text-sm"></div>
+    <div id="toolbar" role="toolbar" aria-label="Edit the screenshot" class="hidden sticky top-[4.5rem] z-40 mb-4 flex flex-wrap items-center gap-1 bg-white/95 border border-slate-200 rounded-2xl shadow-md p-1.5">
+      <button class="tool" data-tool="view" aria-pressed="true">View</button>
+      <button class="tool" data-tool="crop" aria-pressed="false">Crop</button>
+      <button class="tool" data-tool="arrow" aria-pressed="false">Arrow</button>
+      <button class="tool" data-tool="box" aria-pressed="false">Box</button>
+      <button class="tool" data-tool="pen" aria-pressed="false">Pen</button>
+      <button class="tool" data-tool="highlight" aria-pressed="false">Highlight</button>
+      <button class="tool" data-tool="text" aria-pressed="false">Text</button>
+      <button class="tool" data-tool="redact" aria-pressed="false">Redact</button>
+      <span class="w-px h-6 bg-slate-200 mx-1"></span>
+      <button class="swatch" data-color="#dc2626" aria-label="Red" title="Red" aria-pressed="true" style="--c:#dc2626"></button>
+      <button class="swatch" data-color="#f59e0b" aria-label="Amber" title="Amber" aria-pressed="false" style="--c:#f59e0b"></button>
+      <button class="swatch" data-color="#16a34a" aria-label="Green" title="Green" aria-pressed="false" style="--c:#16a34a"></button>
+      <button class="swatch" data-color="#2563eb" aria-label="Blue" title="Blue" aria-pressed="false" style="--c:#2563eb"></button>
+      <button class="swatch" data-color="#111827" aria-label="Black" title="Black" aria-pressed="false" style="--c:#111827"></button>
+      <button class="swatch" data-color="#ffffff" aria-label="White" title="White" aria-pressed="false" style="--c:#ffffff"></button>
+      <label class="sr-only" for="sizeSel">Line and text size</label>
+      <select id="sizeSel" class="text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg py-1.5 px-2 ml-1 cursor-pointer">
+        <option value="0">Thin</option><option value="1" selected>Medium</option><option value="2">Thick</option>
+      </select>
+      <span class="w-px h-6 bg-slate-200 mx-1"></span>
+      <button id="undoBtn" class="tool" disabled title="Ctrl+Z">Undo</button>
+      <button id="redoBtn" class="tool" disabled title="Ctrl+Shift+Z">Redo</button>
+      <button id="resetBtn" class="tool" disabled>Clear edits</button>
+    </div>
     <div id="loader" class="flex flex-col items-center justify-center py-24">
       <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
       <p id="loaderText" class="text-slate-500 font-medium">Putting your screenshot together…</p>
     </div>
     <div id="frame" class="hidden w-full overflow-auto bg-white rounded-2xl shadow-2xl border border-slate-100 p-1 max-h-[calc(100vh-11rem)]">
-      <img id="shot" alt="Full-page screenshot" class="fit block mx-auto" draggable="false">
+      <div id="stage" class="fit" data-tool="view">
+        <img id="shot" alt="Screenshot" draggable="false">
+        <svg id="overlay" aria-hidden="true"></svg>
+        <input id="textInput" class="hidden" aria-label="Text to add" placeholder="Type, then Enter">
+      </div>
     </div>
     <p id="meta" class="hidden mt-4 text-xs text-slate-400"></p>
   </main>

@@ -7,7 +7,8 @@
 //     viewport: { w, h }, clip: { x, y, w, h }, contentHeight,
 //     frames: [{ y, blob }]        screens as captured, until stitched
 //     image, thumb                 stitched result and a small preview
-//     width, height, scaled }      size of the stitched image
+//     width, height, scaled,       size of the stitched image
+//     edits }                      { shapes, crop } drawn on the review page
 
 const DB_NAME = 'full-page-screenshot';
 const STORE = 'captures';
@@ -77,7 +78,7 @@ export async function prune() {
   await tx('readwrite', async (s) => {
     for (const [i, rec] of all.entries()) {
       if (i >= KEEP_HISTORY) s.delete(rec.id);
-      else if (i >= KEEP_IMAGES && (rec.image || rec.frames)) s.put({ ...rec, image: null, frames: null });
+      else if (i >= KEEP_IMAGES && (rec.image || rec.frames)) s.put({ ...rec, image: null, frames: null, edits: null });
     }
   });
 }

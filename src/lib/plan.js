@@ -7,7 +7,39 @@ export const MAX_CANVAS_SIDE = 32767;
 export const MAX_CANVAS_AREA = 268435456;
 
 // Stop after this many screens, so an endless feed can't capture forever.
-export const MAX_FRAMES = 60;
+// The user can raise it in Settings.
+export const SCREEN_LIMITS = [60, 150, 300];
+
+export const MODES = ['full', 'visible', 'area'];
+export const FORMATS = {
+  png: { mime: 'image/png', label: 'PNG' },
+  jpg: { mime: 'image/jpeg', label: 'JPG' },
+  webp: { mime: 'image/webp', label: 'WebP' },
+};
+
+// The WebP format can't hold more than this on a side.
+export const MAX_WEBP_SIDE = 16383;
+
+export const DEFAULT_SETTINGS = { format: 'png', quality: 92, delay: 0, lazy: true, maxScreens: 60, pdf: 'long' };
+
+// Saved settings merged over the defaults, with anything unusable dropped.
+export function cleanSettings(saved) {
+  const s = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+  const num = (v, lo, hi, dflt) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : dflt);
+  return {
+    format: Object.hasOwn(FORMATS, s.format) ? s.format : DEFAULT_SETTINGS.format,
+    quality: num(s.quality, 40, 100, DEFAULT_SETTINGS.quality),
+    delay: num(s.delay, 0, 5, 0),
+    lazy: s.lazy !== false,
+    maxScreens: SCREEN_LIMITS.includes(Number(s.maxScreens)) ? Number(s.maxScreens) : DEFAULT_SETTINGS.maxScreens,
+    pdf: s.pdf === 'a4' ? 'a4' : 'long',
+  };
+}
+
+// WebP falls back to PNG when the image is too big for the format.
+export function usableFormat(format, width, height) {
+  return format === 'webp' && Math.max(width, height) > MAX_WEBP_SIDE ? 'png' : format;
+}
 
 // Chrome allows two captureVisibleTab calls per second per extension.
 export const MIN_CAPTURE_INTERVAL_MS = 550;
@@ -51,6 +83,14 @@ export function pdfPageSlices(width, height, maxPageHeight) {
   const limit = maxPageHeight || Math.round(MAX_PDF_SIDE_PT / 0.75); // px at 96 dpi
   const pages = Math.max(1, Math.ceil(height / limit));
   const each = Math.ceil(height / pages);
+  const out = [];
+  for (let y = 0; y < height; y += each) out.push({ y, h: Math.min(each, height - y) });
+  return out;
+}
+
+// Split an image into A4 pages, each as wide as the image.
+export function a4PageSlices(width, height) {
+  const each = Math.max(1, Math.floor((width * 297) / 210));
   const out = [];
   for (let y = 0; y < height; y += each) out.push({ y, h: Math.min(each, height - y) });
   return out;

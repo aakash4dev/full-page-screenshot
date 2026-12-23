@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isCapturableUrl, nextScrollTop, outputScale, pdfPageSlices, fileName, MAX_CANVAS_SIDE, MAX_CANVAS_AREA } from '../src/lib/plan.js';
+import { isCapturableUrl, nextScrollTop, outputScale, pdfPageSlices, fileName, a4PageSlices, cleanSettings, usableFormat, DEFAULT_SETTINGS, MAX_CANVAS_SIDE, MAX_CANVAS_AREA } from '../src/lib/plan.js';
+import { EMPTY, rectFrom, arrowHead, hasEdits, createHistory } from '../src/lib/edits.js';
 
 test('only normal web pages and files can be captured', () => {
   assert.ok(isCapturableUrl('https://example.com/a'));
@@ -55,4 +56,49 @@ test('file names are safe and dated', () => {
   assert.equal(fileName('My Page: Título?', d, 'png'), 'my-page-titulo-2026-12-16-090503.png');
   assert.equal(fileName('', d, 'pdf'), 'screenshot-2026-12-16-090503.pdf');
   assert.equal(fileName('日本語', d, 'jpg'), 'screenshot-2026-12-16-090503.jpg');
+});
+
+test('A4 pages keep the paper shape and cover the image once', () => {
+  const pages = a4PageSlices(2100, 7000);
+  assert.deepEqual(pages, [{ y: 0, h: 2970 }, { y: 2970, h: 2970 }, { y: 5940, h: 1060 }]);
+  assert.equal(a4PageSlices(1000, 500).length, 1);
+});
+
+test('settings from older versions and bad values are cleaned', () => {
+  assert.deepEqual(cleanSettings(undefined), DEFAULT_SETTINGS);
+  assert.deepEqual(cleanSettings({ format: 'jpg', delay: 3 }), { ...DEFAULT_SETTINGS, format: 'jpg', delay: 3 });
+  assert.deepEqual(cleanSettings({ format: 'toString', quality: 'x', delay: 99, maxScreens: 7, pdf: 1 }), { ...DEFAULT_SETTINGS, delay: 5 });
+  assert.equal(cleanSettings({ maxScreens: '300' }).maxScreens, 300);
+});
+
+test('images too long for WebP are saved as PNG', () => {
+  assert.equal(usableFormat('webp', 1000, 16383), 'webp');
+  assert.equal(usableFormat('webp', 1000, 16384), 'png');
+  assert.equal(usableFormat('jpg', 1000, 30000), 'jpg');
+});
+
+test('rectangles work in any drag direction and stay inside the image', () => {
+  assert.deepEqual(rectFrom({ x: 50, y: 60 }, { x: 10, y: 20 }, 100, 100), { x: 10, y: 20, w: 40, h: 40 });
+  assert.deepEqual(rectFrom({ x: -5, y: 90 }, { x: 40, y: 200 }, 100, 100), { x: 0, y: 90, w: 40, h: 10 });
+});
+
+test('an arrow points at where the drag ended', () => {
+  const h = arrowHead({ x1: 0, y1: 0, x2: 100, y2: 0, size: 4 });
+  assert.deepEqual(h.points[0], [100, 0]);
+  assert.ok(h.end[0] < 100 && Math.abs(h.end[1]) < 1e-9);
+});
+
+test('undo and redo', () => {
+  const h = createHistory();
+  const a = { shapes: [{ type: 'box' }], crop: null };
+  h.push(a);
+  assert.ok(hasEdits(h.state));
+  h.undo();
+  assert.equal(h.state, EMPTY);
+  assert.ok(h.canRedo && !h.canUndo);
+  h.redo();
+  assert.equal(h.state, a);
+  h.undo();
+  h.push({ shapes: [], crop: { x: 0, y: 0, w: 1, h: 1 } });
+  assert.ok(!h.canRedo, 'a new edit drops what was undone');
 });
